@@ -54,7 +54,7 @@ def main():
     a = p.parse_args()
 
     tinta = incarca(a.fisier)
-    print("Tinte citite: " + len(tinte))
+    print("Tinte citite: " + str(len(tinte)))
 
     grupe = pe_servicii(tinte)
     for serviciu, porturi in grupe.items():
