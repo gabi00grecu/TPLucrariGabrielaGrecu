@@ -1,6 +1,7 @@
 # inventar.py - rezumatul tintelor dintr-un fisier JSON
 # Unealta a fost scrisa in graba si nu mai merge. Reparati-o.
 # Rulare:  python inventar.py tinte.json --prag 1000
+
 import argparse
 import json
 
@@ -24,10 +25,7 @@ def pe_servicii(tinte):
     grupe = {}
     for t in tinte:
         serviciu = t.get("serviciu", "necunoscut")
-        port = port_valid(t.get("port"))
-        if port is None:
-            print("sar peste", t.get("gazda"), ": port invalid", t.get("port"))
-            continue
+        port = int(t.get("port"))
         if serviciu not in grupe:
             grupe[serviciu] = []
         grupe[serviciu].append(port)
@@ -49,11 +47,11 @@ def peste_prag(tinte, prag):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("fisier")
-    p.add_argument("--prag", type=int, default=1024)
+    p.add_argument("--prag", default="1024")
     a = p.parse_args()
 
-    tinte = incarca(a.fisier)
-    print("Tinte citite: " + str(len(tinte)))
+    tinta = incarca(a.fisier)
+    print("Tinte citite: " + len(tinte))
 
     grupe = pe_servicii(tinte)
     for serviciu, porturi in grupe.items():
@@ -64,6 +62,7 @@ def main():
 
     with open("raport_inventar.json", "w") as f:
         json.dump({"servicii": grupe, "peste_prag": mari}, f, indent=2)
+
     print("Raport salvat in raport_inventar.json")
 
 
