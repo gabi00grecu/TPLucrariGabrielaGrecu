@@ -23,29 +23,33 @@ def pe_servicii(tinte):
     """Dict: serviciu -> lista de porturi."""
     grupe = {}
     for t in tinte:
-        serviciu = t["serviciu"]
-        port = port_valid(t["port"])
+        serviciu = t.get("serviciu", "necunoscut")
+        port = port_valid(t.get("port"))
         if port is None:
-            print("sar peste", t["gazda"], ": port invalid", t["port"])
+            print("sar peste", t.get("gazda"), ": port invalid", t.get("port"))
             continue
-        grupe[serviciu] = []
+        if serviciu not in grupe:
+            grupe[serviciu] = []
         grupe[serviciu].append(port)
+    return grupe
 
 
 def peste_prag(tinte, prag):
     """Lista gazdelor cu un port mai mare decat pragul."""
     rezultat = []
     for t in tinte:
-        port = int(t["port"])
+        port = port_valid(t.get("port"))
+        if port is None:
+            continue
         if port > prag:
-            rezultat.append(t["gazda"])
-        return rezultat
+            rezultat.append(t.get("gazda"))
+    return rezultat
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("fisier")
-    p.add_argument("--prag", default=1024)
+    p.add_argument("--prag", type=int, default=1024)
     a = p.parse_args()
 
     tinte = incarca(a.fisier)
