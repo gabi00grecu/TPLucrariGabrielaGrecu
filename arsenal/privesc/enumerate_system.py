@@ -1,135 +1,143 @@
-import argparse, json, os 
 
-  
+import argparse
+import json
+import os
 
-def citeste_linii(cale): 
 
-	with open(cale, encoding="utf-8") as f: 
+def citeste_linii(cale):
+    with open(cale, encoding="utf-8") as f:
+        # Intoarce liniile fara spatii inutile, linii goale sau comentarii
+        return [
+            linie.strip()
+            for linie in f
+            if linie.strip() and not linie.strip().startswith("#")
+        ]
 
-        # TODO: intoarce lista liniilor .strip(), fara cele goale si fara cele cu # 
 
-		return[linie.strip() for linie in f if linie.strip() and not linie.strip().startswith("#")]     
+cai = citeste_linii("start/suid.txt")
 
-  
+print("linii SUID:", len(cai))
 
-cai = citeste_linii("start/suid.txt") 
 
-print("linii SUID:", len(cai)) 
+def nume(cale):
+    # Intoarce numele de dupa ultimul /
+    return cale.rsplit("/", 1)[-1]
 
-def nume(cale): 
 
-    # TODO: intoarce ce e dupa ultimul "/"  (vezi rsplit) 
+nume_unice = {nume(c) for c in cai}
 
-	return cale.rsplit('/', 1)[-1]
+print("SUID distincte:", len(nume_unice))
 
-  
 
-nume_unice = {nume(c) for c in cai}    # set comprehension 
+GTFO = {
+    "find", "vim.basic", "vim", "nmap", "cp", "bash",
+    "less", "awk", "python3", "perl"
+}
 
-print("SUID distincte:", len(nume_unice)) 
 
+def suid_constatari(cale):
+    cai = citeste_linii(cale)
 
+    # Pentru fiecare cale unica, in ordine sortata
+    cai_unice = sorted(set(cai))
 
-GTFO = {"find", "vim.basic", "vim", "nmap", "cp", "bash", 
+    return [
+        {
+            "cale": c,
+            "nume": nume(c),
+            "risc": "mare" if nume(c) in GTFO else "normal"
+        }
+        for c in cai_unice
+    ]
 
-        "less", "awk", "python3", "perl"} 
 
-  
+suid = suid_constatari("start/suid.txt")
 
-def suid_constatari(cale): 
+mari = [c for c in suid if c["risc"] == "mare"]
 
-	cai = citeste_linii(cale) 
+print(len(suid), "SUID,", len(mari), "cu risc mare")
+print(sorted(c["nume"] for c in mari))
 
-    # TODO: pentru fiecare cale UNICA, in ordine sortata, un dict: 
 
-    #   {"cale": c, "nume": nume(c), 
+def sudo_constatari(cale):
+    out = []
 
-    #    "risc": "mare" daca nume(c) in GTFO, altfel "normal"} 
+    for ln in citeste_linii(cale):
+        user, drept = ln.split(" : ", 1)
 
-	cai_unice = sorted(list(set(cai)))
+        out.append({
+            "user": user.strip(),
+            "drept": drept.strip(),
+            "risc": "mare" if "NOPASSWD" in drept else "normal"
+        })
 
-	return [ {"cale": c, "nume": nume(c), "risc": "mare"  if nume(c) in GTFO else "normal"} for c in cai_unice ]
+    return out
 
- 
-suid = suid_constatari("start/suid.txt") 
 
-mari = [c for c in suid if c["risc"] == "mare"] 
+def cron_constatari(cale):
+    out = []
 
-print(len(suid), "SUID,", len(mari), "cu risc mare") 
+    for ln in citeste_linii(cale):
+        campuri = ln.split()
 
-print(sorted(c["nume"] for c in mari)) 
+        if len(campuri) < 7:
+            continue
 
+        user = campuri[5]
+        comanda = " ".join(campuri[6:])
 
+        out.append({
+            "user": user,
+            "comanda": comanda
+        })
 
-def sudo_constatari(cale): 
+    return out
 
-	out = [] 
 
-	for ln in citeste_linii(cale): 
+def enumereaza(d):
+    return {
+        "suid": suid_constatari(os.path.join(d, "suid.txt")),
+        "sudo": sudo_constatari(os.path.join(d, "sudo.txt")),
+        "cron": cron_constatari(os.path.join(d, "crontab.txt")),
+    }
 
-        	user, drept = ln.split(" : ", 1)   # despachetare in tuplu 
 
-        # TODO: adauga {"user": user.strip(), "drept": drept.strip(), 
+def main():
+    p = argparse.ArgumentParser()
 
-        #   "risc": "mare" daca "NOPASSWD" in drept, altfel "normal"} 
-	out.append({ "user": user.strip(), "drept": drept.strip(), "risc": "mare" if "NOPASSWD" in drept else "normal"} ) 
+    p.add_argument("capturi")
+    p.add_argument("--json", action="store_true")
 
-	return out 
+    a = p.parse_args()
 
-  
+    raport = enumereaza(a.capturi)
 
-def cron_constatari(cale): 
+    if a.json:
+        print(json.dumps(raport, indent=2, ensure_ascii=False))
+        return
 
-    # TODO: campuri = ln.split(); user = campuri[5]; 
+    for categorie, lista in raport.items():
+        mari = [c for c in lista if c.get("risc") == "mare"]
 
-    #   comanda = " ".join(campuri[6:]); dict cu user si comanda 
+        print(
+            f"{categorie}: {len(lista)} gasite, "
+            f"{len(mari)} cu risc mare"
+        )
 
-    ... 
-def enumereaza(d): 
+    # Utilizatorii din sudo reuniti cu cei din cron
+    utilizatori = (
+        {c["user"] for c in raport["sudo"]}
+        |
+        {c["user"] for c in raport["cron"]}
+    )
 
-    return { 
+    print("Utilizatori implicati:", sorted(utilizatori))
 
-        "suid": suid_constatari(os.path.join(d, "suid.txt")), 
+    with open("enum.json", "w", encoding="utf-8") as f:
+        json.dump(raport, f, indent=2, ensure_ascii=False)
 
-        "sudo": sudo_constatari(os.path.join(d, "sudo.txt")), 
+    print("Raport salvat in enum.json")
 
-        "cron": cron_constatari(os.path.join(d, "crontab.txt")), 
 
-    } 
-def main(): 
-
-    p = argparse.ArgumentParser() 
-
-    p.add_argument("capturi") 
-
-    p.add_argument("--json", action="store_true") 
-
-    a = p.parse_args() 
-
-    raport = enumereaza(a.capturi) 
-
-    if a.json: 
-
-        print(json.dumps(raport, indent=2, ensure_ascii=False)); return 
-
-    for categorie, lista in raport.items(): 
-
-        mari = [c for c in lista if c.get("risc") == "mare"] 
-
-        print(f"{categorie}: {len(lista)} gasite, {len(mari)} cu risc mare") 
-
-    # TODO: utilizatorii implicati = multimea userilor din sudo REUNITA cu cei din cron 
-
-    utilizatori = {c["user"] for c in raport["sudo"]} | {c["user"] for c in raport["cron"]}
-
-    with open("enum.json", "w", encoding="utf-8") as f: 
-
-        json.dump(raport, f, indent=2, ensure_ascii=False) 
-
-    print("Raport salvat in enum.json") 
-
-  
-
-if __name__ == "__main__": 
-
-    main() 
+if __name__ == "__main__":
+    main()
