@@ -25,7 +25,10 @@ def pe_servicii(tinte):
     grupe = {}
     for t in tinte:
         serviciu = t.get("serviciu", "necunoscut")
-        port = int(t.get("port"))
+        port = port_valid(t.get("port"))
+        if port is None:
+            print("sar peste", t.get("gazda"), ": port invalid", t.get("port"))
+            continue
         if serviciu not in grupe:
             grupe[serviciu] = []
         grupe[serviciu].append(port)
